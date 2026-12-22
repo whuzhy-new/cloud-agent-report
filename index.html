@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self' about:; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>调研报告</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#132640;background:#fff}
+main{height:100%;display:grid;align-items:center;justify-content:center;padding:1.5rem}
+section{width:min(24rem,100%);line-height:1.75}
+h1{margin:0 0 .5rem;font-size:1.35rem;line-height:1.5;font-weight:640}
+p{margin:.4rem 0;color:#516274;font-size:.97rem}
+button{font:inherit;background:#1854a7;color:white;border:0;border-radius:.4rem;padding:.48rem 1.2rem;cursor:pointer;margin-top:.75rem}
+progress{width:100%;height:.4rem;accent-color:#1854a7}
+iframe{display:block;position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="status" aria-live="polite">
+<section>
+<h1 id="heading">正在打开调研报告</h1>
+<progress id="progress" aria-label="加载报告"></progress>
+<p id="message"></p>
+<button hidden id="retry" type="button">重新加载</button>
+<noscript>请使用支持 JavaScript 的浏览器打开完整分享链接。</noscript>
+</section>
+</main>
+<script>
+"use strict";
+const find = (id) => document.getElementById(id);
+function explain(title, message, retry=false) {
+  find("heading").textContent=title;
+  find("message").textContent=message;
+  find("progress").hidden=true;
+  find("retry").hidden=!retry;
+}
+find("retry").onclick=()=>location.reload();
+window.addEventListener("hashchange",()=>location.reload());
+async function launch() {
+  const match=/^#k=([A-Za-z0-9_-]{43})$/.exec(location.hash);
+  if(!match){
+    explain("请使用完整的分享链接","链接末尾需要包含 #k= 和后面的字符。请从原消息重新复制整个链接，再用浏览器打开。");
+    return;
+  }
+  if(!window.crypto?.subtle || typeof DecompressionStream==="undefined"){
+    explain("请在新版浏览器中打开","请将完整链接复制到新版 Chrome、Edge、Firefox 或 Safari 中打开。");
+    return;
+  }
+  const key=await crypto.subtle.importKey("raw",Uint8Array.from(atob(match[1].replace(/-/g,"+").replace(/_/g,"/")+"="),c=>c.charCodeAt(0)),"AES-GCM",false,["decrypt"]);
+  const response=await fetch("./r-2f50a3663290c9db.bin",{credentials:"omit",referrerPolicy:"no-referrer"});
+  if(!response.ok)throw Error("load");
+  const binary=new Uint8Array(await response.arrayBuffer());
+  let bytes;
+  try{
+    bytes=await crypto.subtle.decrypt({name:"AES-GCM",iv:binary.subarray(0,12)},key,binary.subarray(12));
+  }catch{
+    explain("报告未能打开","请核对分享链接是否完整，并使用最新的链接重试。",true);
+    return;
+  }
+  const source=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  const viewer=document.createElement("iframe");
+  viewer.title="调研报告正文与附录";
+  viewer.setAttribute("referrerpolicy","no-referrer");
+  viewer.onload=()=>{
+    document.title=viewer.contentDocument.title||"调研报告";
+    find("status").hidden=true;
+  };
+  viewer.srcdoc=source;
+  document.body.append(viewer);
+}
+launch().catch(()=>explain("报告暂时无法加载","请检查网络连接后重试。",true));
+</script>
+</body>
+</html>
